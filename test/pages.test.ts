@@ -2,8 +2,8 @@ import { SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 
 const PAGES: [path: string, title: string][] = [
-  ["/", "Üç Eksen — Avrupa’ya açılan Türkler için oturum, vergi ve şirket"],
-  ["/rehber", "Üç Eksen rehberi — Avrupa’da oturum, vergi ve şirketin kurulma sırası"],
+  ["/", "Üç Eksen — Türkiye’de yaşa, euro kazan, Avrupa kapısını açık tut"],
+  ["/rehber", "Üç Eksen rehberi — Türkiye’de yaşarken Avrupa’da oturum, vergi ve şirket"],
   ["/danismanlik", "Durum Analizi — birebir danışmanlık | Üç Eksen"],
   ["/hakkimizda", "Hakkımızda — Üç Eksen"],
   ["/gizlilik", "Gizlilik — Üç Eksen"],

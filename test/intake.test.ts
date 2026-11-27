@@ -54,7 +54,7 @@ async function moveTo(bookingId: number, start: DateTime) {
 
 const booking = (id: number) => env.DB.prepare("SELECT * FROM bookings WHERE id = ?1").bind(id).first<Record<string, unknown>>();
 
-const ANSWERS = { simdi: "TC vatandaşı, İstanbul", aile: "Eşim ve bir çocuk", gelir: "Kendi şirketim", sirket: "İstanbul, tek ortak, yazılım", hedef: "Hollanda, 2027 yazı", beklenti: "Şirketi mi taşıyayım, yenisini mi kurayım?", ek: "" };
+const ANSWERS = { simdi: "TC vatandaşı, İstanbul", gecmis: "Hollanda, 4 yıl, Blue Card", aile: "Eşim ve bir çocuk", gelir: "Kendi şirketim", sirket: "İstanbul, tek ortak, yazılım", hedef: "Hollanda, 2027 yazı", beklenti: "Şirketi mi taşıyayım, yenisini mi kurayım?", ek: "" };
 
 beforeAll(async () => {
   await env.DB.prepare("DELETE FROM availability_rules").run();
@@ -98,7 +98,7 @@ describe("intake form", () => {
     expect(b!.intake_submitted_at).toBeTruthy();
     const note = fake.sent.find((m) => m.subject.includes("Ön form dolduruldu"))!;
     expect(note.text).toContain(email);
-    expect(note.text).toContain("Hangi ülkeleri düşünüyorsun, zamanlaman ne?\nHollanda, 2027 yazı");
+    expect(note.text).toContain("Yılını nasıl geçirmek istiyorsun?\nHollanda, 2027 yazı");
 
     expect(await (await req(`/randevu/${token}`)).text()).toContain("Formu düzenle");
     expect(await (await req(`/randevu/${token}/onform`)).text()).toContain("Eşim ve bir çocuk");

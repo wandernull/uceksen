@@ -38,8 +38,8 @@ async function shot(html, w, h) {
 // Share image (Open Graph / X), 1200×630.
 writeFileSync(join(pub, "og.png"), await shot(`
   <div style="box-sizing:border-box;width:1200px;height:630px;background:${C.paper};color:${C.ink};padding:72px 80px;display:flex;flex-direction:column;justify-content:space-between">
-    <div class="mono" style="color:${C.accent};font-size:24px">Avrupa’ya açılan Türkler için</div>
-    <div class="display" style="font-size:84px;line-height:1.04;letter-spacing:-.01em;max-width:1000px">Oturum, vergi ve şirket üç ayrı karardır</div>
+    <div class="mono" style="color:${C.accent};font-size:24px">Avrupa’yı yaşamış, Türkiye’yi bırakmak istemeyenler için</div>
+    <div class="display" style="font-size:84px;line-height:1.04;letter-spacing:-.01em;max-width:1000px">Türkiye’de yaşa, euro kazan, Avrupa kapısını açık tut</div>
     <div style="display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid ${C.rule};padding-top:28px">
       <span class="display" style="font-size:34px;text-transform:uppercase;letter-spacing:.04em">Üç Eksen</span>
       <span class="mono" style="color:${C.muted};font-size:22px;text-transform:none;letter-spacing:.02em">uceksen.com</span>

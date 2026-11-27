@@ -148,3 +148,11 @@ button.btn-ghost { background: transparent; cursor: pointer; }
 
 /* Launch price note under the price (no strikethrough: EU rules on reference prices). */
 .price-launch { font-family: var(--mono); font-size: .78rem; color: var(--accent); margin: .4rem 0 0; }
+
+/* Home page self-check ("Kapın açık mı?"). Radio pills reuse the slot picker. */
+.kapi-form { margin-top: 1rem; }
+.kapi-form .slot span { font-family: var(--body); font-size: .92rem; }
+.kapi-sonuc { margin-top: 1.25rem; }
+.kapi-sonuc:focus { outline: none; }
+.kapi-sonuc ul { font-size: .96rem; display: flex; flex-direction: column; gap: .5rem; }
+.kapi-sonuc .actions { margin-top: .5rem; }
