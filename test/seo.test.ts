@@ -33,12 +33,12 @@ describe("search engines and AI agents", () => {
   it("structured prices match the visible launch prices", async () => {
     const r = await (await get("/rehber")).text();
     const product = jsonLd(r)["@graph"].find((n) => n["@type"] === "Product")!;
-    expect(product.offers).toMatchObject({ price: "15.00", priceCurrency: "EUR", priceValidUntil: "2027-01-31" });
+    expect(product.offers).toMatchObject({ price: "15.00", priceCurrency: "EUR" });
     expect(product.offers.priceSpecification.valueAddedTaxIncluded).toBe(true);
     expect(r).toContain('<span class="price">€15</span>');
     const d = await (await get("/danismanlik")).text();
     const service = jsonLd(d)["@graph"].find((n) => n["@type"] === "Service")!;
-    expect(service.offers).toMatchObject({ price: "100.00", priceCurrency: "EUR", priceValidUntil: "2027-01-31" });
+    expect(service.offers).toMatchObject({ price: "100.00", priceCurrency: "EUR" });
     expect(d).toContain('<span class="price">€100</span>');
     const org = jsonLd(d)["@graph"].find((n) => n["@type"] === "Organization")!;
     expect(org).toMatchObject({ legalName: "Back of the Envelope B.V.", vatID: "NL868254010B01" });

@@ -75,6 +75,60 @@ describe("checkout accepts codes", () => {
   });
 });
 
+describe("guide buyers get 15% off the consultation", () => {
+  const buyGuide = async (email: string, cents: number) => {
+    await env.DB.prepare("INSERT INTO contacts (email) VALUES (?1) ON CONFLICT(email) DO NOTHING").bind(email).run();
+    await env.DB.prepare(
+      "INSERT INTO purchases (contact_id, stripe_session_id, amount_cents, currency) VALUES ((SELECT id FROM contacts WHERE email = ?1), ?2, ?3, 'eur')",
+    ).bind(email, `cs_guide_${crypto.randomUUID()}`, cents).run();
+  };
+  const offer = async (email: string) => {
+    const conv = await newConversation(email);
+    fake.reset();
+    await form(`/admin/konusma/${conv.id}/odeme`, {});
+    return conv;
+  };
+
+  it("a paid guide buyer sees €85, gets the coupon applied (no code field), and the offer email says so", async () => {
+    await buyGuide("alici@example.com", 1500);
+    const conv = await offer("Alici@Example.com");
+    expect(fake.sent[0]!.text).toContain("ücret €100 yerine €85");
+    const page = await (await req(`/konusma/${conv.reply_token}/odeme`)).text();
+    expect(page).toContain('<span class="price">€85</span>');
+    expect(page).toContain("rehber bedelin düşüldü");
+
+    expect((await form(`/konusma/${conv.reply_token}/odeme`, {})).status).toBe(303);
+    const s = fakeStripe.sessions.at(-1)!;
+    expect(s.get("discounts[0][coupon]")).toBe("uceksen-rehber-alici-15");
+    expect(s.has("allow_promotion_codes")).toBe(false);
+    expect(s.get("metadata[guide_buyer]")).toBe("1");
+    expect(fakeStripe.coupons.get("uceksen-rehber-alici-15")).toMatchObject({
+      percent_off: "15", duration: "once", "applies_to[products][0]": env.STRIPE_PRODUCT_CONSULT,
+    });
+
+    // The coupon is created once and reused.
+    await form(`/konusma/${conv.reply_token}/odeme`, {});
+    expect(fakeStripe.sessions.at(-1)!.get("discounts[0][coupon]")).toBe("uceksen-rehber-alici-15");
+    expect(fakeStripe.coupons.size).toBe(1);
+  });
+
+  it("no guide, or a guide got free with a 100% code: full price and the code field", async () => {
+    await buyGuide("bedava@example.com", 0);
+    for (const email of ["yok@example.com", "bedava@example.com"]) {
+      const conv = await offer(email);
+      expect(fake.sent[0]!.text).toContain("Ücret €100 (KDV dahil)");
+      const page = await (await req(`/konusma/${conv.reply_token}/odeme`)).text();
+      expect(page).toContain('<span class="price">€100</span>');
+      expect(page).toContain("Rehberi aldıysan rehber bedelin düşülür.");
+      await form(`/konusma/${conv.reply_token}/odeme`, {});
+      const s = fakeStripe.sessions.at(-1)!;
+      expect(s.get("allow_promotion_codes")).toBe("true");
+      expect(s.has("discounts[0][coupon]")).toBe(false);
+    }
+    expect(fakeStripe.coupons.size).toBe(0);
+  });
+});
+
 describe("/admin/kodlar", () => {
   it("creates a coupon + promotion code limited to the product, then lists and closes it", async () => {
     const res = await form("/admin/kodlar/yeni", { kod: "deneme100", tur: "yuzde", deger: "100", urun: "rehber", limit: "1", son: "2027-01-31" });

@@ -11,3 +11,6 @@ coverage/
 *.pem
 uceksen-bundle.zip
 .DS_Store
+
+# Paid guide source and builds (repo is public)
+private/

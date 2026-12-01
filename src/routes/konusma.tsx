@@ -5,6 +5,7 @@ import { ATTACH, attachmentsFor, extensionAllowed, formatSize, serveAttachment, 
 import { AUTHOR_NAME, notifyNewMessage, recordIncoming } from "../lib/conversations";
 import { allow, clientIp } from "../lib/rate-limit";
 import { createConsultCheckout } from "../lib/stripe";
+import { isGuideBuyer } from "../lib/guide";
 import { getHostTz } from "../lib/settings";
 import { formatTr, nowIso } from "../lib/time";
 import { MessagePage, SiteLayout } from "../views/layout";
@@ -252,7 +253,7 @@ async function payState(db: D1Database, token: string) {
         AND (i.used_at IS NOT NULL OR i.expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
       ORDER BY i.id DESC LIMIT 1`,
   ).bind(conv.id).first<{ token: string }>();
-  return { conv, paidToken: intent?.token ?? null };
+  return { conv, paidToken: intent?.token ?? null, guideBuyer: await isGuideBuyer(db, conv.email) };
 }
 
 konusma.get(`/:token${TOKEN}/odeme`, async (c) => {
@@ -272,10 +273,14 @@ konusma.get(`/:token${TOKEN}/odeme`, async (c) => {
           <section>
             <div class="boxed">
               <div class="price-row">
-                <span class="price">€100</span>
+                <span class="price">{st.guideBuyer ? "€85" : "€100"}</span>
                 <span class="price-note">KDV dahil<br />Tek seferlik ödeme</span>
               </div>
-              <p class="price-launch">Lansman fiyatı. 1 Şubat 2027'den itibaren €200.</p>
+              {st.guideBuyer ? (
+                <p class="price-launch">Rehberi aldığın için rehber bedelin düşüldü (€100 yerine €85). İndirim ödeme sayfasında otomatik uygulanıyor.</p>
+              ) : (
+                <p class="price-launch">Rehberi aldıysan rehber bedelin düşülür.</p>
+              )}
               <form method="post" action={`/konusma/${token}/odeme`}>
                 <button class="btn" type="submit">Ödemeye geç</button>
               </form>
@@ -299,7 +304,7 @@ konusma.post(`/:token${TOKEN}/odeme`, async (c) => {
       text="Kısa sürede çok fazla ödeme sayfası açıldı. Bir saat sonra tekrar dene." back={[`/konusma/${token}/odeme`, "← Geri"]} />, 429);
   }
   try {
-    const s = await createConsultCheckout(c.env, { conversationId: st.conv.id, email: st.conv.email, replyToken: token });
+    const s = await createConsultCheckout(c.env, { conversationId: st.conv.id, email: st.conv.email, replyToken: token, guideBuyer: st.guideBuyer });
     if (!s.url) throw new Error(`checkout session ${s.id} has no url`);
     return c.redirect(s.url, 303);
   } catch (err) {

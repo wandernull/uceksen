@@ -246,3 +246,10 @@ export async function consumeToken(db: D1Database, token: string): Promise<boole
   ).bind(token, nowIso()).run();
   return r.meta.changes === 1;
 }
+
+/** Paid for the guide with this email (a 100% code does not count: there is no price to credit). */
+export async function isGuideBuyer(db: D1Database, email: string): Promise<boolean> {
+  return !!(await db.prepare(
+    "SELECT 1 FROM purchases p JOIN contacts ct ON ct.id = p.contact_id WHERE ct.email = ?1 AND p.amount_cents > 0 LIMIT 1",
+  ).bind(email).first());
+}

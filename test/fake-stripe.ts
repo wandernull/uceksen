@@ -48,11 +48,16 @@ stripeApi.fetch = async (url: string, init?: RequestInit) => {
   const meta = (p: URLSearchParams) => Object.fromEntries([...p].filter(([k]) => k.startsWith("metadata[")).map(([k, v]) => [k.slice(9, -1), v]));
   if (init?.method === "POST" && u.pathname === "/v1/coupons") {
     const p = new URLSearchParams(String(init.body));
-    const id = `cp_${++fakeStripe.seq}`;
+    const id = p.get("id") ?? `cp_${++fakeStripe.seq}`;
+    if (fakeStripe.coupons.has(id)) return json({ error: { message: "Coupon already exists." } }, 400);
     fakeStripe.coupons.set(id, Object.fromEntries(p));
     return json({ id });
   }
   const cd = u.pathname.match(/^\/v1\/coupons\/([^/]+)$/);
+  if ((init?.method ?? "GET") === "GET" && cd) {
+    const c = fakeStripe.coupons.get(decodeURIComponent(cd[1]!));
+    return c ? json({ id: cd[1], ...c }) : json({ error: { message: "No such coupon" } }, 404);
+  }
   if (init?.method === "DELETE" && cd) {
     fakeStripe.coupons.delete(decodeURIComponent(cd[1]!));
     return json({ id: cd[1], deleted: true });

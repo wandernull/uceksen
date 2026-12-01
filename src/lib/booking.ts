@@ -2,7 +2,7 @@ import { DateTime } from "luxon";
 import type { Author } from "../env";
 import { AUTHOR_NAME, deliverMessage, notifyAdmins, sendOutgoing } from "./conversations";
 import { googleBusy, GoogleError, googleProblem, syncBookingEvent, type GoogleEnv, type SyncResult } from "./google";
-import { formatEur } from "./guide";
+import { formatEur, isGuideBuyer } from "./guide";
 import { intakeText, type IntakeAnswers } from "./intake";
 import { loadAvailability } from "./settings";
 import { computeSlots, formatSlot, isoUtc, SESSION_MINUTES } from "./slots";
@@ -30,24 +30,27 @@ const when = (iso: string, tz: string) => `${formatSlot(iso, tz)} (${tz.replace(
 
 // --- 1. Admin opens the payment step ---------------------------------------------------
 
-export function offerBody(env: Pick<Env, "APP_URL">, name: string | null, replyToken: string): string {
+export function offerBody(env: Pick<Env, "APP_URL">, name: string | null, replyToken: string, guideBuyer = false): string {
   return [
     hello(name),
     "",
     "Durumunu okuduk; Durum Analizi senin için uygun. Ödeme ve randevu adımına buradan geçebilirsin:",
     paymentUrl(env, replyToken),
     "",
-    "Ücret €100 (KDV dahil): 90 dakika görüşme ve birkaç gün içinde yazılı özet. Ödemeden hemen sonra takvimden sana uyan saati seçiyorsun.",
+    guideBuyer
+      ? "Rehberi aldığın için rehber bedelin düşülüyor: ücret €100 yerine €85 (KDV dahil). İndirim ödeme sayfasında otomatik uygulanıyor. 90 dakika görüşme ve birkaç gün içinde yazılı özet; ödemeden hemen sonra takvimden sana uyan saati seçiyorsun."
+      : "Ücret €100 (KDV dahil): 90 dakika görüşme ve birkaç gün içinde yazılı özet. Ödemeden hemen sonra takvimden sana uyan saati seçiyorsun.",
   ].join("\n");
 }
 
 export async function offerConsult(env: BookingEnv, convId: number, author: Author): Promise<{ sent: boolean } | null> {
   const conv = await env.DB.prepare(
-    "SELECT c.reply_token, ct.name FROM conversations c JOIN contacts ct ON ct.id = c.contact_id WHERE c.id = ?1",
-  ).bind(convId).first<{ reply_token: string; name: string | null }>();
+    "SELECT c.reply_token, ct.name, ct.email FROM conversations c JOIN contacts ct ON ct.id = c.contact_id WHERE c.id = ?1",
+  ).bind(convId).first<{ reply_token: string; name: string | null; email: string }>();
   if (!conv) return null;
+  const guideBuyer = await isGuideBuyer(env.DB, conv.email);
   await env.DB.prepare("UPDATE conversations SET consult_offered_at = COALESCE(consult_offered_at, ?1) WHERE id = ?2").bind(nowIso(), convId).run();
-  const { sent } = await sendOutgoing(env, convId, author, offerBody(env, conv.name, conv.reply_token), { via: "admin", nextState: "theirs" });
+  const { sent } = await sendOutgoing(env, convId, author, offerBody(env, conv.name, conv.reply_token, guideBuyer), { via: "admin", nextState: "theirs" });
   return { sent };
 }
 

@@ -142,15 +142,44 @@ export async function verifyStripeSignature(
 const CONSULT_TERMS_TEXT = (url: string) =>
   `[Satış koşullarını](${url}/satis-kosullari), özellikle iptal ve iade koşullarını okudum ve kabul ediyorum.`;
 
+/**
+ * Guide buyers get 15% off the consultation (user decision, 2026-12-01): at both price levels
+ * that is exactly the guide price (€15 + €85 = €100). One fixed coupon per
+ * Stripe account, created on first use, limited to the consult product.
+ */
+export const GUIDE_BUYER_DISCOUNT = { couponId: "uceksen-rehber-alici-15", percent: 15 } as const;
+
+export async function guideBuyerCoupon(env: Pick<Env, "STRIPE_SECRET_KEY" | "STRIPE_PRODUCT_CONSULT">): Promise<string> {
+  const id = GUIDE_BUYER_DISCOUNT.couponId;
+  const exists = () => stripeCall(env, "GET", `/coupons/${id}`).then(() => true, () => false);
+  if (await exists()) return id;
+  try {
+    await stripeCall(env, "POST", "/coupons", {
+      id,
+      percent_off: GUIDE_BUYER_DISCOUNT.percent,
+      duration: "once",
+      name: "Rehberi aldığın için %15 indirim",
+      applies_to: { products: [env.STRIPE_PRODUCT_CONSULT] },
+      metadata: { project: "uceksen", product: "consult", kind: "guide_buyer" },
+    });
+  } catch (err) {
+    if (!(await exists())) throw err; // a parallel request may have created it first
+  }
+  return id;
+}
+
 export async function createConsultCheckout(
-  env: Pick<Env, "STRIPE_SECRET_KEY" | "STRIPE_PRICE_CONSULT" | "APP_URL">,
-  p: { conversationId: number; email: string; replyToken: string },
+  env: Pick<Env, "STRIPE_SECRET_KEY" | "STRIPE_PRICE_CONSULT" | "STRIPE_PRODUCT_CONSULT" | "APP_URL">,
+  p: { conversationId: number; email: string; replyToken: string; guideBuyer?: boolean },
 ): Promise<CheckoutSession> {
-  const meta = { project: "uceksen", kind: "consult", conversation_id: String(p.conversationId) };
+  const meta = { project: "uceksen", kind: "consult", conversation_id: String(p.conversationId), ...(p.guideBuyer ? { guide_buyer: "1" } : {}) };
+  // Stripe allows either a preset discount or customer-entered codes, not both; guide buyers
+  // get theirs applied (and cannot stack another code on top).
+  const discount = p.guideBuyer ? { discounts: [{ coupon: await guideBuyerCoupon(env) }] } : { allow_promotion_codes: true };
   return stripeCall<CheckoutSession>(env, "POST", "/checkout/sessions", {
     mode: "payment",
     line_items: [{ price: env.STRIPE_PRICE_CONSULT, quantity: 1 }],
-    allow_promotion_codes: true,
+    ...discount,
     customer_email: p.email,
     automatic_tax: { enabled: true },
     consent_collection: { terms_of_service: "required" },
